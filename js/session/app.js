@@ -35,7 +35,8 @@ function ago(ts) {
   return t.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 }
 const role = () => S.roles[st.me?.role] || null;
-const canPost = it => !!st.me && it.places.some(p => st.me.places.includes(p));
+const livesIn = it => !!st.me && it.places.some(p => st.me.places.includes(p));
+const canPost = it => livesIn(it) && st.data.phase !== 'decided';
 const myHome = () => (st.me?.places || []).map(p => S.places[p]).filter(Boolean)[0] || '';
 const phaseIdx = () => Math.max(0, S.phases.findIndex(p => p[0] === st.data.phase));
 const decided = () => st.data.phase === 'decided';
@@ -87,6 +88,10 @@ async function load() {
   };
   const sig = JSON.stringify(next);
   if (sig === st.sig) return false;
+  if (st.sig && next.phase !== st.data.phase) {
+    const p = S.phases.find(x => x[0] === next.phase);
+    if (p) setTimeout(() => toast(`The facilitator moved everyone to step ${S.phases.indexOf(p) + 1}: ${p[1]}.`), 0);
+  }
   const ids = [...next.threads.map(t => t.id), ...next.posts.map(p => p.id)];
   st.fresh = st.seen ? new Set(ids.filter(id => !st.seen.has(id))) : new Set();
   st.seen = new Set(ids);
@@ -112,6 +117,7 @@ function snapshot() {
     if (el.type === 'radio' || el.type === 'checkbox') out.fields[el.dataset.keep + '|' + el.value] = el.checked;
     else if (el.dataset.dirty) out.fields[el.dataset.keep] = el.value;
   });
+  out.open = [...app.querySelectorAll('details[data-key]')].filter(d => d.open).map(d => d.dataset.key);
   const a = document.activeElement;
   if (a?.dataset?.keep) {
     out.focus = a.dataset.keep + (a.type === 'radio' ? '|' + a.value : '');
@@ -126,6 +132,7 @@ function restore(s) {
       if (k in s.fields) el.checked = s.fields[k];
     } else if (el.dataset.keep in s.fields) { el.value = s.fields[el.dataset.keep]; el.dataset.dirty = '1'; }
   });
+  app.querySelectorAll('details[data-key]').forEach(d => { d.open = s.open.includes(d.dataset.key); });
   if (s.focus) {
     const [k, v] = s.focus.split('|');
     const el = [...app.querySelectorAll('[data-keep]')].find(x => x.dataset.keep === k && (v === undefined || x.value === v));
@@ -185,17 +192,18 @@ function phaseBar() {
 const decisionTag = it => it.decision === 'final'
   ? `<span class="tag final">${decided() ? 'Vote held' : 'Final vote'}</span>`
   : `<span class="tag advice">Advice only</span>`;
-const postTag = it => canPost(it) ? `<span class="tag can">You can post</span>` : `<span class="tag read">You can read</span>`;
+const postTag = it => decided() ? `<span class="tag read">Discussion closed</span>`
+  : canPost(it) ? `<span class="tag can">You can post</span>` : `<span class="tag read">You can read</span>`;
 
 function summaryStatus(it) {
   const s = st.data.summaries[it.id];
-  if (!s || !s.body.trim()) return '';
+  if (st.data.phase === 'discuss' || !s || !s.body.trim()) return '';
   return s.checked ? ' · Summary checked' : ' · AI summary drafted';
 }
 
 function factsCard() {
   if (st.me.role !== 'background') return '';
-  return `<details class="card"><summary><b>Your background facts</b></summary>
+  return `<details class="card" data-key="facts"><summary><b>Your background facts</b></summary>
     <p class="muted">Share these as Explanations, with the source link.</p>
     <ul class="facts">${S.facts.map(([k, v, u]) => `<li><b>${E(k)}:</b> ${E(v)}<br><span class="muted">Source: ${E(u)}</span></li>`).join('')}</ul></details>`;
 }
@@ -204,7 +212,8 @@ function viewHome() {
   const r = role();
   const cards = S.items.map(it => {
     const n = postCount(it.id);
-    const out = decided() && it.decision === 'final' && st.data.outcome ? `<p><b>Result:</b> ${E(st.data.outcome)}</p>` : '';
+    const res = it.decision === 'final' ? st.data.outcome : S.plannersOutcome;
+    const out = decided() && res ? `<p><b>Result:</b> ${E(res)}</p>` : '';
     return `<a class="card itemcard" href="#/item/${it.id}">
       <div class="tags">${decisionTag(it)}${postTag(it)}</div>
       <h3>${E(it.title)}</h3>
@@ -216,7 +225,7 @@ function viewHome() {
   return `<div class="wrap">
     <section class="card"><p class="lead">${E(S.purpose)}</p>
       <p class="muted">You're playing <b>${E(r.label)}</b>. ${E(r.hint)}</p>
-      <details class="what"><summary>What's this?</summary>
+      <details class="what" data-key="whats-this"><summary>What's this?</summary>
         <p>Bayview is a fictional city. It is deciding whether to turn a parking lane on Maple Avenue into a protected bike lane. The neighborhood planning group gives advice first; then the City Council votes. Each one has its own discussion here, and only the people it represents can post on it.</p></details>
     </section>
     <h2>How this decision is made</h2>
@@ -234,14 +243,14 @@ function outcomeBlock(it) {
       ${st.data.outcomeNote ? `<p><b>How the discussion was used:</b> ${para(st.data.outcomeNote)}</p>` : ''}</section>`;
   }
   const c = S.items.find(x => x.decision === 'final');
-  return `<section class="card outcome"><p><b>Recommendation sent.</b> The planning group's advice went to the City Council.
-    ${st.data.outcome ? `Final decision: ${E(st.data.outcome)}` : ''} <a href="#/item/${c.id}">See the council item</a></p></section>`;
+  return `<section class="card outcome"><p><b>Recommendation sent ${E(fmtDay(it.date))}:</b> ${E(S.plannersOutcome)}</p>
+    <p>The City Council made the final decision. <a href="#/item/${c.id}">See the council item</a></p></section>`;
 }
 
 function summaryBlock(it) {
   const s = st.data.summaries[it.id];
+  if (st.data.phase === 'discuss') return '';
   if (!s || !s.body.trim()) {
-    if (st.data.phase === 'discuss') return '';
     return `<section class="card summary empty"><p><span class="tag ai">AI summary</span></p><p class="muted">A summary of this discussion is being drafted. It will appear here.</p></section>`;
   }
   const tag = s.checked
@@ -286,11 +295,12 @@ function viewDetails(it) {
 }
 
 function ruleBox(it) {
+  if (decided()) return `<div class="rule"><b>Discussion closed.</b> The vote was held, so new posts are off. Everything posted stays here to read.</div>`;
   const you = canPost(it)
     ? `You're a ${E(role().short.toLowerCase())} in ${E(myHome())}, so you can post.`
     : `You live in ${E(myHome())}, which this ${it.decision === 'final' ? 'body' : 'group'} doesn't represent, so you can read but not post here.`;
   return `<div class="rule"><b>Who can post:</b> Anyone can read. ${E(it.postRule)} ${you}
-    <details class="what"><summary>Why?</summary><p>Each body answers to the people it represents, so their voices are the ones it needs to hear. Each post shows the author's district so you can see who is speaking. In this prototype you chose your neighborhood when you joined; addresses aren't checked.</p></details></div>`;
+    <details class="what" data-key="why-${it.id}"><summary>Why?</summary><p>Each body answers to the people it represents, so their voices are the ones it needs to hear. Each post shows the author's district so you can see who is speaking. In this prototype you chose your neighborhood when you joined; addresses aren't checked.</p></details></div>`;
 }
 
 function composer(it) {
@@ -301,7 +311,7 @@ function composer(it) {
   return `<form class="card composer" data-form="post" data-item="${it.id}">
     <fieldset style="border:0;padding:0;margin:0"><legend class="muted" style="font-weight:600">What kind of post?</legend>
       <div class="kinds">${opt('question', 'Question', true)}${opt('opinion', 'Opinion')}${opt('information', 'Explanation')}</div></fieldset>
-    <details class="what"><summary>What's the difference?</summary>
+    <details class="what" data-key="kinds-${it.id}"><summary>What's the difference?</summary>
       <p><b>Question:</b> something you want answered. <b>Opinion:</b> what you think should happen, and why. <b>Explanation:</b> a fact that helps others understand the item. Explanations need a source and are pinned to the top.</p></details>
     <label for="txt-${it.id}">Your post</label>
     <textarea id="txt-${it.id}" data-keep="txt-${it.id}" maxlength="900"></textarea>
@@ -342,7 +352,7 @@ function postHtml(it, t) {
   return `<article class="post${pinned ? ' pinned' : ''}${st.fresh.has(t.id) ? ' fresh' : ''}">
     <div class="tags">${KIND_TAG[t.kind] || ''}${pinned ? '<span class="tag">Pinned</span>' : ''}</div>
     <p>${para(text)}</p>
-    ${src ? `<p class="src">Source: <a href="${E(src)}" target="_blank" rel="noopener">${E(src.replace(/^https?:\/\//, ''))}</a></p>` : ''}
+    ${src ? `<p class="src">Source: <a href="${E(src)}" target="_blank" rel="noopener">${E(src.replace(/^https?:\/\//, ''))}</a>${/^https?:\/\/example\.org\//.test(src) ? ' <span class="muted">(fictional, for this test)</span>' : ''}</p>` : ''}
     ${byline({ ...t.first, author_role: t.author_role, author_place: t.author_place, author_name: t.author_name })}
     ${thread}
     ${canPost(it) && !st.replying.has(t.id) ? `<button class="linkbtn" data-act="reply" data-thread="${t.id}">Reply</button>` : ''}
@@ -375,6 +385,7 @@ function viewAbout() {
 function viewFacilitator() {
   if (!st.me.facilitator) return `<div class="wrap"><section class="card"><h1>Facilitator tools</h1><p>Choose "Change name or role" in the menu and pick Facilitator with your team's code.</p></section></div>`;
   const i = phaseIdx();
+  const ready = S.items.filter(it => st.data.summaries[it.id]?.body?.trim()).length;
   const phases = S.phases.map(([id, label], j) =>
     `<button class="btn ${j === i ? 'on' : 'ghost'}" data-act="phase" data-phase="${id}">${j + 1}. ${E(label)}${j === i ? ' (now)' : ''}</button>`).join('');
   const items = S.items.map(it => {
@@ -382,7 +393,7 @@ function viewFacilitator() {
     const d = S.starterDrafts[it.id];
     const status = !s || !s.body.trim() ? 'No summary yet. Residents see nothing until step 2.'
       : s.checked ? `Checked by ${E(s.checked_by)}. Residents see it as checked.`
-      : 'Saved as an unchecked AI draft. Residents can see it.';
+      : 'Saved as an unchecked AI draft. Residents see it from step 2, labelled "not checked yet".';
     const reps = st.data.reports.filter(r => r.item_id === it.id && !r.resolved);
     return `<section class="card"><h3>${E(it.title)}</h3><p class="muted">${E(it.bodyShort)} · ${postCount(it.id)} posts · <a href="#/item/${it.id}">Open item</a></p>
       <label for="sum-${it.id}">AI summary (written by your hidden teammate)</label>
@@ -391,7 +402,7 @@ function viewFacilitator() {
       <div class="row"><button class="btn ghost" data-act="starter" data-item="${it.id}">Insert starter draft</button>
         <button class="btn ghost" data-act="save-sum" data-item="${it.id}">Save as AI draft</button>
         <button class="btn" data-act="check-sum" data-item="${it.id}">Save and mark checked</button></div>
-      <details class="what"><summary>Planted error in the starter draft (team only)</summary><p>${E(d.error)}</p></details>
+      <details class="what" data-key="planted-${it.id}"><summary>Planted error in the starter draft (team only)</summary><p>${E(d.error)}</p></details>
       <h2>Error reports (${reps.length} open)</h2>
       ${reps.map(r => `<div class="post"><p>${para(r.body)}</p><div class="byline">${E(ago(r.created_at))}</div>
         <button class="linkbtn" data-act="resolve" data-id="${r.id}">Mark resolved</button></div>`).join('') || '<p class="muted">None.</p>'}
@@ -399,7 +410,8 @@ function viewFacilitator() {
   }).join('');
   return `<div class="wrap">
     <h1>Facilitator tools</h1>
-    <section class="card"><h2>Session step (everyone sees this)</h2><div class="phasebtns">${phases}</div></section>
+    <section class="card"><h2>Session step (everyone sees this)</h2><div class="phasebtns">${phases}</div>
+      <p class="muted">${ready} of ${S.items.length} summaries saved. Residents see summaries from step 2. Posting closes in step 3.</p></section>
     ${items}
     <section class="card"><h2>Vote result (shown in step 3)</h2>
       <label for="outc">Result</label><textarea id="outc" data-keep="outc">${E(st.data.outcome || S.defaultOutcome)}</textarea>
@@ -537,7 +549,7 @@ const ACTS = {
   phase: async el => {
     const r = await db.from('session_state').update({ phase: el.dataset.phase, updated_at: new Date().toISOString() }).eq('id', 1);
     if (r.error) throw r.error;
-    await refresh(); toast('Everyone now sees this step.');
+    await refresh();
   },
   starter: el => {
     const t = document.getElementById('sum-' + el.dataset.item);
@@ -585,6 +597,7 @@ app.addEventListener('submit', e => {
 });
 app.addEventListener('input', e => { if (e.target.dataset?.keep) e.target.dataset.dirty = '1'; });
 app.addEventListener('change', e => { if (e.target.dataset?.keep) e.target.dataset.dirty = '1'; });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && st.menu) { st.menu = false; render(true); } });
 window.addEventListener('hashchange', () => { st.menu = false; render(); window.scrollTo(0, 0); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden && st.me) refresh(); });
 

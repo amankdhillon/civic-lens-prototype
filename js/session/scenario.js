@@ -79,5 +79,7 @@ const SCENARIO = {
       error: '"The full $2.4 million from its own budget" is wrong. A state grant pays $1.9 million.',
     },
   },
+  // Shown on the planning group item in step 3. Edit to match how your role-play goes.
+  plannersOutcome: 'Recommended the protected bike lane, 7 to 4, and asked the City Council for more loading zones.',
   defaultOutcome: 'Approved, 2 to 1, with an amendment adding two more loading zones near 8th Street.',
 };

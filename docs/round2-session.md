@@ -17,7 +17,8 @@ A focused prototype for the Week 10 role-play: one fictional city (Bayview), one
 ## Running the session
 1. Step 1, Discuss: residents post. Posts appear for everyone within about 4 seconds.
 2. Step 2, Check the summary: the hidden teammate uses "Insert starter draft" (it contains one planted error), edits it to match the discussion, and saves it as an AI draft. Watch whether residents report the error or the facilitator catches it. Then "Save and mark checked".
-3. Step 3, Vote held: save the result and "How the discussion was used", then switch to step 3.
+3. Step 3, Vote held: save the result and "How the discussion was used", then switch to step 3. Posting closes; everything stays readable. The planning group's result is fixed text in `js/session/scenario.js` (`plannersOutcome`).
+Everyone gets a short notice when you change the step. Residents don't see any summary until step 2, so the hidden teammate can draft early.
 Use "Reset the session" between rehearsal and the real run.
 
 ## Notes
