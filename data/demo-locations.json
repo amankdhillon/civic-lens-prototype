@@ -1,8 +1,0 @@
-{
-  "note": "Fictional sample addresses for the prototype. They are not real addresses. Address lookup replaces this list once boundary data is loaded.",
-  "addresses": [
-    { "id": "addr-1", "label": "1200 Example Street, District 1 area", "detail": "Sample address", "places": ["county-sd", "city-sd", "cd1", "sdusd", "us-house-sample", "state-sample"] },
-    { "id": "addr-2", "label": "48 Sample Avenue, District 3 area", "detail": "Sample address", "places": ["county-sd", "city-sd", "cd3", "sdusd", "us-house-sample", "state-sample"] },
-    { "id": "addr-3", "label": "900 Placeholder Road, District 7 area", "detail": "Sample address", "places": ["county-sd", "city-sd", "cd7", "sdusd", "us-house-sample", "state-sample"] }
-  ]
-}
