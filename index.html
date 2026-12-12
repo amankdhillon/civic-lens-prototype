@@ -3,28 +3,29 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Civic Lens</title>
-<meta name="description" content="Civic Lens: talk over a UCSD student government decision with other students, then tell your rep what you think. Opens in demo mode with sample data.">
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Instrument+Serif&display=swap">
+<title>Civic Lens · UC San Diego edition</title>
+<meta name="description" content="Civic Lens: learn what UC San Diego councils are deciding, talk it over, and vote before the meeting. A COGS 123 class prototype with sample content.">
+<meta name="theme-color" content="#182B49">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
 <link rel="stylesheet" href="app.css">
 <script>
-/* Demo mode: ?demo=1, or any link without a session code (?s=CODE).
-   Live sessions always use ?s=CODE (the team console's QR includes it). */
-(function(){var q=new URLSearchParams(location.search);window.CL_DEMO=q.get('demo')==='1'||!q.get('s');
- if(window.CL_DEMO)document.documentElement.classList.add('demo')})();
+/* The main link is the plain app. Demo controls (jump between Open / Closed / Outcome) only appear with ?demo=1 (demo.html redirects there). */
+window.CL_DEMO=new URLSearchParams(location.search).get('demo')==='1';
 </script>
 </head>
 <body>
 <div class="wrap">
-  <div class="phone" id="phone" aria-label="Civic Lens app"><div class="teamband demoband" id="demoband" hidden><span>Demo · sample data, nothing you post leaves this device</span><button type="button" class="bandbtn" data-demo="fab" aria-controls="demopanel">Demo controls</button></div><div id="app"></div><div id="ov"></div></div>
+  <div class="phone" id="phone">
+    <div class="demoband" id="demoband" hidden><span>Sample content, made up for a class project.</span><button type="button" class="bandbtn" data-a="panel" aria-controls="demopanel">Demo controls</button></div>
+    <div id="app"></div><div id="ov"></div>
+  </div>
   <aside class="panel" id="demopanel" aria-label="Demo controls" hidden></aside>
 </div>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="config.js"></script>
-<script src="content.js"></script>
+<script src="meetings-data.js"></script>
+<script src="past-discussions.js"></script>
 <script src="common.js"></script>
 <script src="demo-db.js"></script>
-<script src="db.js"></script>
-<script src="tester.js"></script>
+<script src="app.js"></script>
 </body>
 </html>
